@@ -69,6 +69,13 @@ describe("login administrado por servidor",()=>{
   expect(response.headers.get("retry-after")).toBe("900");
   expect(signIn).not.toHaveBeenCalled();
  });
+ it("limita también la cuenta aunque cambie la IP",async()=>{
+  rpc.mockResolvedValueOnce({data:true,error:null}).mockResolvedValueOnce({data:false,error:null});
+  const r=await POST(request(valid));
+  expect(r.status).toBe(429);
+  expect(rpc).toHaveBeenNthCalledWith(2,"consume_checkout_attempt",expect.objectContaining({p_limit:12,p_window_minutes:15}));
+  expect(signIn).not.toHaveBeenCalled();
+ });
  it("rechaza Turnstile inválido",async()=>{
   vi.mocked(verifyTurnstile).mockResolvedValue({ok:false,reason:"invalid"});
   expect((await POST(request(valid))).status).toBe(403);

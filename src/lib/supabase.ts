@@ -3,7 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import {adminServerCookieOptions,isServerAdminCookie} from "./admin-session-cookies";
+import {verifyAdminSessionProof} from "./admin-session-proof";
+import {ADMIN_SESSION_PROOF_COOKIE,requireServerAdminSession,adminServerCookieOptions,isServerAdminCookie} from "./admin-session-cookies";
 
 const url=()=>process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const key=()=>process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
@@ -67,9 +68,16 @@ export const assertAdmin=cache(async function assertAdmin(){
  try{
   const server=await adminServerDb();
   const result=await server.auth.getUser();
-  if(!result.error)user=result.data.user;
+  if(!result.error&&result.data.user){
+   if(requireServerAdminSession()){
+    const {data,error}=await server.auth.getClaims();
+    const jar=await cookies();
+    if(!error&&data?.claims?.sub===result.data.user.id&&verifyAdminSessionProof(data.claims,jar.get(ADMIN_SESSION_PROOF_COOKIE)?.value))user=result.data.user;
+   }else user=result.data.user;
+  }
  }catch{/* No server session: try legacy migration path. */}
  if(!user){
+  if(requireServerAdminSession())throw new Error("No autorizado");
   const legacy=await userDb();
   const {data,error}=await legacy.auth.getUser();
   if(error||!data.user)throw new Error("No autorizado");

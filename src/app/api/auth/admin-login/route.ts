@@ -1,9 +1,10 @@
-import {createHash,randomUUID} from "node:crypto";
+import {createHash,createHmac,randomUUID} from "node:crypto";
 import {NextRequest,NextResponse} from "next/server";
 import {z} from "zod";
 import {connected,privilegedDb} from "@/lib/supabase";
 import {adminLoginSession} from "@/lib/admin-login-session";
-import {serverAdminLoginAvailable} from "@/lib/admin-session-cookies";
+import {ADMIN_SESSION_PROOF_COOKIE,requireServerAdminSession,serverAdminLoginAvailable} from "@/lib/admin-session-cookies";
+import {createAdminSessionProof} from "@/lib/admin-session-proof";
 import {rateLimitClientKey} from "@/lib/request-security";
 import {readJsonBody,RequestBodyError} from "@/lib/request-body";
 import {isAllowedAdminMutation} from "@/lib/admin-origin";
@@ -37,15 +38,22 @@ export async function POST(request:NextRequest){
  if(!salt||Buffer.byteLength(salt,"utf8")<32)return response(503,"No se pudo verificar el acceso");
  const db=privilegedDb();
  const key=createHash("sha256").update("admin-login:"+rateLimitClientKey(request,salt)).digest("hex");
- const {data:allowed,error:limitError}=await db.rpc("consume_checkout_attempt",{
-  p_key_hash:key,p_idempotency_key:randomUUID(),p_limit:5,p_window_minutes:15
- });
- if(limitError||typeof allowed!=="boolean")return response(503,"No se pudo verificar el acceso");
- if(!allowed){
-  const denied=response(429,"Demasiados intentos. Probá más tarde.");
-  denied.headers.set("Retry-After","900");
-  return denied;
- }
+ // Separate budgets for source IP and normalized account; changing IP alone
+ // cannot evade the account limit. HMAC keeps addresses out of the ledger.
+ const accountKey=createHmac("sha256",salt).update("admin-login-account:v1:"+input.data.email.trim().toLowerCase()).digest("hex");
+ try{
+  for(const [hash,limit] of [[key,5],[accountKey,12]] as const){
+   const {data:allowed,error:limitError}=await db.rpc("consume_checkout_attempt",{
+    p_key_hash:hash,p_idempotency_key:randomUUID(),p_limit:limit,p_window_minutes:15
+   });
+   if(limitError||typeof allowed!=="boolean")return response(503,"No se pudo verificar el acceso");
+   if(!allowed){
+    const denied=response(429,"Demasiados intentos. Probá más tarde.");
+    denied.headers.set("Retry-After","900");
+    return denied;
+   }
+  }
+ }catch{return response(503,"No se pudo verificar el acceso");}
  const challenge=await verifyTurnstile(input.data.turnstile_token,"admin_login");
  if(!challenge.ok)return response(challenge.reason==="configuration"||challenge.reason==="unavailable"?503:403,
   "No pudimos completar la verificación de seguridad.");
@@ -71,6 +79,21 @@ export async function POST(request:NextRequest){
    await session.client.auth.signOut({scope:"local"}).catch(()=>{});
    session.clear();
    return session.response({error:"No se pudo autorizar el acceso"},401);
+  }
+  if(requireServerAdminSession()){
+   // A browser token renamed to the server cookie namespace is not a
+   // server-authorized session. Require a signed proof bound to JWT session_id.
+   const result=await session.client.auth.getClaims().catch(()=>null);
+   const claims=result?.data?.claims;
+   const proof=!result?.error&&claims?.sub===data.user.id?createAdminSessionProof(claims):null;
+   if(!proof){
+    await session.client.auth.signOut({scope:"local"}).catch(()=>{});
+    session.clear();
+    return session.response({error:"No se pudo verificar la sesión"},503);
+   }
+   const reply=session.response({authorized:true});
+   reply.cookies.set(ADMIN_SESSION_PROOF_COOKIE,proof,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/"});
+   return reply;
   }
   return session.response({authorized:true});
  }catch{

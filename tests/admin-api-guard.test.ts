@@ -30,6 +30,11 @@ describe("CRUD administrativo con ID seguro y estado real",()=>{
   expect([x.status,y.status,z.status]).toEqual([400,400,400]);
   expect(privilegedDb).not.toHaveBeenCalled();
  });
+ it("rechaza identificadores con sintaxis de consulta antes de acceder a la base",async()=>{
+  const response=await patchProduct(req("PATCH","products",{id:"not-a-uuid' OR '1'='1"}));
+  expect(response.status).toBe(400);
+  expect(privilegedDb).not.toHaveBeenCalled();
+ });
  it("impide eliminar categorías con productos existentes",async()=>{
   const eq=vi.fn().mockResolvedValue({count:5,error:null});
   const select=vi.fn().mockReturnValue({eq});

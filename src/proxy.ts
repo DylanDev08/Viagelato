@@ -1,6 +1,7 @@
 import {createServerClient,type CookieOptions} from "@supabase/ssr";
 import {NextResponse,type NextRequest} from "next/server";
-import {adminServerCookieOptions,isServerAdminCookie} from "./lib/admin-session-cookies";
+import {verifyAdminSessionProof} from "./lib/admin-session-proof";
+import {ADMIN_SESSION_PROOF_COOKIE,requireServerAdminSession,adminServerCookieOptions,isServerAdminCookie} from "./lib/admin-session-cookies";
 
 /** Early auth gate; app/API assertAdmin always confirms real role via admin_users.
  * Prefer the new HttpOnly server session but keep the legacy cookie temporarily
@@ -52,10 +53,11 @@ export async function proxy(request:NextRequest){
   });
  }
  let authorized=false;
- for(const server of [true,false]){
+ const strict=requireServerAdminSession();
+ for(const server of strict?[true]:[true,false]){
   try{
    const {data,error}=await client(server).auth.getClaims();
-   if(!error&&data?.claims?.sub){authorized=true;break;}
+   if(!error&&data?.claims?.sub&&(!strict||verifyAdminSessionProof(data.claims,request.cookies.get(ADMIN_SESSION_PROOF_COOKIE)?.value))){authorized=true;break;}
   }catch{/* Try the next session flavor. */}
  }
  if(!authorized)return unauthorized();

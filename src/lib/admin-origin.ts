@@ -6,7 +6,7 @@
  * Custom domains / previews must be explicitly configured in
  * NEXT_PUBLIC_SITE_URL, ADMIN_ALLOWED_ORIGINS or the supplied extraOrigins.
  */
-const officialOrigins=["https://viagelato.vercel.app","https://viagelato-api.onrender.com"] as const;
+const officialOrigins=["https://viagelato.online","https://viagelato.vercel.app","https://viagelato-api.onrender.com"] as const;
 
 function parseOrigin(raw:string):string|null{
  try{

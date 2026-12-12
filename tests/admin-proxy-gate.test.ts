@@ -59,6 +59,13 @@ describe("protección anticipada de ruta de administración",()=>{
   expect(result.status).toBe(200);
   expect(createServerClient).toHaveBeenCalledTimes(2);
  });
+ it("en modo estricto no acepta JWT sin prueba del servidor ni recurre al login legacy",async()=>{
+  vi.stubEnv("ADMIN_REQUIRE_SERVER_SESSION","true");
+  getClaims.mockResolvedValue({data:{claims:{sub:"admin-legacy",session_id:"session-123"}},error:null});
+  const result=await proxy(new NextRequest("https://viagelato.online/admin"));
+  expect(result.status).toBe(307);
+  expect(createServerClient).toHaveBeenCalledTimes(1);
+ });
  it("si ambas sesiones son inválidas, deniega el acceso",async()=>{
   getClaims.mockResolvedValue({data:{claims:null},error:null});
   const result=await proxy(new NextRequest("https://viagelato.vercel.app/admin"));

@@ -12,7 +12,7 @@ export function turnstileEnabled(){
  return Boolean(process.env.TURNSTILE_SECRET_KEY||process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
 }
 function hostnames(){
- const allowed=new Set<string>(["viagelato.vercel.app"]);
+ const allowed=new Set<string>(["viagelato.online","viagelato.vercel.app"]);
  const site=process.env.NEXT_PUBLIC_SITE_URL;
  if(site){try{const u=new URL(site);if(u.protocol==="https:")allowed.add(u.hostname.toLowerCase());}catch{}}
  for(const item of (process.env.TURNSTILE_ALLOWED_HOSTNAMES??"").split(",")){
