@@ -7,9 +7,19 @@ where n.nspname in ('public','storage') and c.relkind in ('r','p') order by 1,2;
 select schemaname,tablename,policyname,roles,cmd,qual,with_check from pg_policies
 where schemaname in ('public','storage') order by 1,2,3;
 select table_schema,table_name,grantee,privilege_type
-from information_schema.role_table_grants
+from information_schema.table_privileges
 where table_schema in ('public','storage') and grantee in ('anon','authenticated','PUBLIC')
 order by 1,2,3,4;
+-- Effective grants include inherited roles and PUBLIC (not only direct ACLs).
+select n.nspname,c.relname,r.rolname,
+ has_table_privilege(r.oid,c.oid,'SELECT') as can_select,
+ has_table_privilege(r.oid,c.oid,'INSERT') as can_insert,
+ has_table_privilege(r.oid,c.oid,'UPDATE') as can_update,
+ has_table_privilege(r.oid,c.oid,'DELETE') as can_delete
+from pg_class c join pg_namespace n on n.oid=c.relnamespace
+cross join pg_roles r
+where n.nspname in ('public','storage') and c.relkind in ('r','p','v','m')
+ and r.rolname in ('anon','authenticated') order by 1,2,3;
 select p.proname,pg_get_function_identity_arguments(p.oid) as args,p.prosecdef as security_definer,
 has_function_privilege('anon',p.oid,'EXECUTE') as anon_execute,
 has_function_privilege('authenticated',p.oid,'EXECUTE') as authenticated_execute,

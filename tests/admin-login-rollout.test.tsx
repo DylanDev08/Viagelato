@@ -64,6 +64,21 @@ describe("login administrativo de transición",()=>{
   expect(fetcher.mock.calls[0][0]).toBe("/api/auth/admin-login");
   expect(fetcher.mock.calls[1][0]).toBe("/api/admin/session");
  });
+ it("pide TOTP y no consulta el panel hasta verificar el segundo factor",async()=>{
+  vi.stubEnv("NEXT_PUBLIC_ADMIN_SERVER_LOGIN_ENABLED","true");
+  const fetcher=vi.fn(async(url:string)=>Response.json(url.includes("admin-login")?{authorized:false,mfaRequired:true}:{authorized:true}));
+  vi.stubGlobal("fetch",fetcher);
+  await fill();
+  const field=await screen.findByLabelText("Código de autenticación");
+  expect(router.replace).not.toHaveBeenCalled();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  const user=userEvent.setup();
+  await user.type(field,"123456");
+  await user.click(screen.getByRole("button",{name:"Verificar código"}));
+  await waitFor(()=>expect(router.replace).toHaveBeenCalledWith("/admin"));
+  expect(fetcher.mock.calls.map(call=>call[0])).toEqual(["/api/auth/admin-login","/api/auth/admin-mfa","/api/admin/session"]);
+  expect(signInWithPassword).not.toHaveBeenCalled();
+ });
  it("si la cuenta no tiene permisos, cierra sesión al usar login anterior",async()=>{
   vi.stubEnv("NEXT_PUBLIC_ADMIN_SERVER_LOGIN_ENABLED","false");
   vi.stubGlobal("fetch",vi.fn(async()=>Response.json({authorized:false},{status:401})));
