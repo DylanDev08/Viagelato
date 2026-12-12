@@ -14,6 +14,11 @@ describe("origen de peticiones administrativas detrás de Vercel/Render",()=>{
  it("acepta el origen público aunque Render reciba la petición internamente",()=>{
   expect(isAllowedAdminMutation(request(site),site)).toBe(true);
  });
+ it("acepta el dominio oficial nuevo y rechaza imitaciones y HTTP",()=>{
+  expect(isAllowedAdminMutation(request("https://viagelato.online"),site)).toBe(true);
+  expect(isAllowedAdminMutation(request("http://viagelato.online"),site)).toBe(false);
+  expect(isAllowedAdminMutation(request("https://viagelato.online.evil.example"),site)).toBe(false);
+ });
  it("rechaza un sitio ajeno y Fetch Metadata cross-site",()=>{
   expect(isAllowedAdminMutation(request("https://untrusted.example"),site)).toBe(false);
   expect(isAllowedAdminMutation(request(site,"cross-site"),site)).toBe(false);

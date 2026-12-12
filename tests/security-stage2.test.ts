@@ -46,5 +46,6 @@ describe("protecciones HTTP para storefront y administrador",()=>{
   expect(headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
   expect(headers.get("Content-Security-Policy")).not.toContain("script-src");
   expect(headers.get("Permissions-Policy")).toContain("geolocation=()");
+  expect(headers.get("Content-Security-Policy")).toContain("form-action 'self'");
  });
 });

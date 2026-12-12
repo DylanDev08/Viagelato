@@ -1,7 +1,7 @@
 import "server-only";
 import {createServerClient,type CookieOptions} from "@supabase/ssr";
 import {NextRequest,NextResponse} from "next/server";
-import {adminServerCookieOptions,isServerAdminCookie} from "./admin-session-cookies";
+import {ADMIN_SESSION_PROOF_COOKIE,adminServerCookieOptions,isServerAdminCookie} from "./admin-session-cookies";
 
 type PendingCookie={name:string;value:string;options:CookieOptions};
 /** Isolated server-owned Supabase session. No token is returned in JSON. */
@@ -35,6 +35,7 @@ export function adminLoginSession(request:NextRequest){
   for(const item of pending.values()){
    result.cookies.set(item.name,item.value,{
     ...item.options,
+    name:item.name,
     httpOnly:true,
     sameSite:"lax",
     secure:process.env.NODE_ENV==="production",
@@ -50,9 +51,10 @@ export function adminLoginSession(request:NextRequest){
   return result;
  }
  function clear(){
+  pending.set(ADMIN_SESSION_PROOF_COOKIE,{name:ADMIN_SESSION_PROOF_COOKIE,value:"",options:{path:"/",maxAge:0}});
   for(const cookie of request.cookies.getAll().filter(c=>isServerAdminCookie(c.name))){
    pending.set(cookie.name,{
-    name:cookie.name,value:"",options:{...adminServerCookieOptions(),maxAge:0}
+    name:cookie.name,value:"",options:{path:"/",maxAge:0}
    });
   }
  }

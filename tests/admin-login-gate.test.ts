@@ -14,6 +14,8 @@ vi.mock("@/lib/admin-login-session",()=>({adminLoginSession:vi.fn()}));
 const signIn=vi.fn();
 const signOut=vi.fn(async()=>({error:null}));
 const getUser=vi.fn();
+const getClaims=vi.fn();
+const listFactors=vi.fn();
 const rpc=vi.fn();
 const maybeSingle=vi.fn();
 const clear=vi.fn();
@@ -41,7 +43,7 @@ beforeEach(()=>{
   select:()=>({eq:()=>({maybeSingle})})
  })} as unknown as ReturnType<typeof privilegedDb>);
  vi.mocked(adminLoginSession).mockReturnValue({
-  client:{auth:{signInWithPassword:signIn,getUser,signOut}},
+  client:{auth:{signInWithPassword:signIn,getUser,signOut,getClaims,mfa:{listFactors}}},
   clear,response:sessionResponse
  } as unknown as ReturnType<typeof adminLoginSession>);
 });
@@ -69,6 +71,13 @@ describe("login administrado por servidor",()=>{
   expect(response.headers.get("retry-after")).toBe("900");
   expect(signIn).not.toHaveBeenCalled();
  });
+ it("limita también la cuenta aunque cambie la IP",async()=>{
+  rpc.mockResolvedValueOnce({data:true,error:null}).mockResolvedValueOnce({data:false,error:null});
+  const r=await POST(request(valid));
+  expect(r.status).toBe(429);
+  expect(rpc).toHaveBeenNthCalledWith(2,"consume_checkout_attempt",expect.objectContaining({p_limit:12,p_window_minutes:15}));
+  expect(signIn).not.toHaveBeenCalled();
+ });
  it("rechaza Turnstile inválido",async()=>{
   vi.mocked(verifyTurnstile).mockResolvedValue({ok:false,reason:"invalid"});
   expect((await POST(request(valid))).status).toBe(403);
@@ -87,6 +96,25 @@ describe("login administrado por servidor",()=>{
   expect((await POST(request(valid))).status).toBe(401);
   expect(clear).toHaveBeenCalledOnce();
   expect(maybeSingle).not.toHaveBeenCalled();
+ });
+ it("entrega solo una sesión pendiente cuando MFA está requerido",async()=>{
+  vi.stubEnv("ADMIN_REQUIRE_MFA","true");
+  vi.stubEnv("ADMIN_SESSION_PROOF_SECRET","test-only-long-secret-for-admin-proof");
+  getClaims.mockResolvedValue({data:{claims:{sub:"admin-123",session_id:"test-session",aal:"aal1"}},error:null});
+  listFactors.mockResolvedValue({data:{totp:[{id:"factor",status:"verified"}]},error:null});
+  const r=await POST(request(valid));
+  expect(r.status).toBe(200);
+  expect(await r.json()).toEqual({authorized:false,mfaRequired:true});
+  expect(r.cookies.get("viagelato-admin-proof-v1")?.httpOnly).toBe(true);
+ });
+ it("deniega acceso sin un factor TOTP inscrito",async()=>{
+  vi.stubEnv("ADMIN_REQUIRE_MFA","true");
+  vi.stubEnv("ADMIN_SESSION_PROOF_SECRET","test-only-long-secret-for-admin-proof");
+  getClaims.mockResolvedValue({data:{claims:{sub:"admin-123",session_id:"test-session",aal:"aal1"}},error:null});
+  listFactors.mockResolvedValue({data:{totp:[]},error:null});
+  const r=await POST(request(valid));
+  expect(r.status).toBe(403);
+  expect(clear).toHaveBeenCalled();
  });
  it("autoriza identidad verificada y rol real, sin enviar tokens en JSON",async()=>{
   const r=await POST(request({...valid,turnstile_token:"token-prueba"}));
