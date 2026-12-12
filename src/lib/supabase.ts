@@ -4,7 +4,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import {verifyAdminSessionProof} from "./admin-session-proof";
-import {ADMIN_SESSION_PROOF_COOKIE,requireServerAdminSession,adminServerCookieOptions,isServerAdminCookie} from "./admin-session-cookies";
+import {ADMIN_SESSION_PROOF_COOKIE,hasRequiredAdminAal,requireServerAdminSession,adminServerCookieOptions,isServerAdminCookie} from "./admin-session-cookies";
 
 const url=()=>process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const key=()=>process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
@@ -72,7 +72,7 @@ export const assertAdmin=cache(async function assertAdmin(){
    if(requireServerAdminSession()){
     const {data,error}=await server.auth.getClaims();
     const jar=await cookies();
-    if(!error&&data?.claims?.sub===result.data.user.id&&verifyAdminSessionProof(data.claims,jar.get(ADMIN_SESSION_PROOF_COOKIE)?.value))user=result.data.user;
+    if(!error&&data?.claims?.sub===result.data.user.id&&hasRequiredAdminAal(data.claims)&&verifyAdminSessionProof(data.claims,jar.get(ADMIN_SESSION_PROOF_COOKIE)?.value))user=result.data.user;
    }else user=result.data.user;
   }
  }catch{/* No server session: try legacy migration path. */}

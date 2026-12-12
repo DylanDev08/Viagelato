@@ -14,3 +14,9 @@ Cambios de aplicación preparados en una rama, sin migraciones remotas ni merge.
 
 ## Gates
 npm ci; npm test; npm run lint; npm run typecheck; npm run test:db; npm audit --omit=dev --audit-level=moderate; npm run build. Pruebas de navegador autenticadas con cuentas de staging, nunca credenciales de producción en CI. Sin merge hasta que los gates estén verdes y se valide recuperación.
+
+## Segunda tanda: MFA TOTP y CAPTCHA
+- ADMIN_REQUIRE_MFA=true implica sesión estricta; AAL2 es obligatorio en proxy y assertAdmin. El login devuelve un estado pendiente y el segundo endpoint solo acepta sesión firmada, rol vigente y código TOTP de seis dígitos. Límite 6/15 minutos por usuario. No se habilita enrolamiento abierto en el login: primero inscribir y verificar factores mediante un procedimiento controlado, probar recuperación y disponer de un administrador de contingencia. Actualmente usa el primer factor TOTP verificado; validar esta restricción con los operadores. No activar en producción sin enrolamiento y pruebas de navegador.
+- ADMIN_REQUIRE_TURNSTILE=true hace obligatorio CAPTCHA para login server; no activar hasta configurar las dos claves y la allowlist del widget en Cloudflare. No sustituye MFA ni el CAPTCHA de Auth.
+- auditoria_rls_solo_lectura.sql permite recoger metadatos del proyecto correcto sin aplicar migraciones ni exportar clientes. Revisar resultados y Security Advisor antes de cambiar políticas.
+- La prueba de cierre de sesión ahora exige borrar la cookie de prueba adicional además de los fragmentos de Auth.

@@ -2,6 +2,8 @@ import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import {NextRequest} from "next/server";
 import {createServerClient} from "@supabase/ssr";
 import {proxy} from "@/proxy";
+import {createAdminSessionProof} from "@/lib/admin-session-proof";
+import {ADMIN_SESSION_PROOF_COOKIE} from "@/lib/admin-session-cookies";
 
 vi.mock("@supabase/ssr",()=>({createServerClient:vi.fn()}));
 const getClaims=vi.fn();
@@ -65,6 +67,18 @@ describe("protección anticipada de ruta de administración",()=>{
   const result=await proxy(new NextRequest("https://viagelato.online/admin"));
   expect(result.status).toBe(307);
   expect(createServerClient).toHaveBeenCalledTimes(1);
+ });
+ it("MFA exige AAL2 incluso si la prueba HMAC de AAL1 es válida",async()=>{
+  vi.stubEnv("ADMIN_REQUIRE_MFA","true");
+  vi.stubEnv("ADMIN_SESSION_PROOF_SECRET","test-only-long-secret-for-admin-proof");
+  const claims={sub:"admin",session_id:"session",aal:"aal1"};
+  const proof=createAdminSessionProof(claims);
+  const req=()=>new NextRequest("https://viagelato.online/api/admin/session",{headers:{cookie:ADMIN_SESSION_PROOF_COOKIE+"="+proof}});
+  getClaims.mockResolvedValue({data:{claims},error:null});
+  expect((await proxy(req())).status).toBe(401);
+  expect(createServerClient).toHaveBeenCalledTimes(1);
+  getClaims.mockResolvedValue({data:{claims:{...claims,aal:"aal2"}},error:null});
+  expect((await proxy(req())).status).toBe(200);
  });
  it("si ambas sesiones son inválidas, deniega el acceso",async()=>{
   getClaims.mockResolvedValue({data:{claims:null},error:null});

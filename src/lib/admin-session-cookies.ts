@@ -17,5 +17,7 @@ export function isServerAdminCookie(name:string){
 }
 
 /** Activate only after a tested server-login rollout. */
-export function requireServerAdminSession(){return process.env.ADMIN_REQUIRE_SERVER_SESSION==="true";}
+export function requireAdminMfa(){return process.env.ADMIN_REQUIRE_MFA==="true";}
+export function requireServerAdminSession(){return process.env.ADMIN_REQUIRE_SERVER_SESSION==="true"||requireAdminMfa();}
+export function hasRequiredAdminAal(claims:unknown){return !requireAdminMfa()||Boolean(claims&&typeof claims==="object"&&"aal" in claims&&claims.aal==="aal2");}
 export const ADMIN_SESSION_PROOF_COOKIE="viagelato-admin-proof-v1";

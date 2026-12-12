@@ -3,7 +3,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {z} from "zod";
 import {connected,privilegedDb} from "@/lib/supabase";
 import {adminLoginSession} from "@/lib/admin-login-session";
-import {ADMIN_SESSION_PROOF_COOKIE,requireServerAdminSession,serverAdminLoginAvailable} from "@/lib/admin-session-cookies";
+import {ADMIN_SESSION_PROOF_COOKIE,requireAdminMfa,hasRequiredAdminAal,requireServerAdminSession,serverAdminLoginAvailable} from "@/lib/admin-session-cookies";
 import {createAdminSessionProof} from "@/lib/admin-session-proof";
 import {rateLimitClientKey} from "@/lib/request-security";
 import {readJsonBody,RequestBodyError} from "@/lib/request-body";
@@ -91,7 +91,17 @@ export async function POST(request:NextRequest){
     session.clear();
     return session.response({error:"No se pudo verificar la sesión"},503);
    }
-   const reply=session.response({authorized:true});
+   let mfaRequired=false;
+   if(requireAdminMfa()&&!hasRequiredAdminAal(claims)){
+    const factors=await session.client.auth.mfa.listFactors();
+    if(factors.error||!factors.data?.totp.some(f=>f.status==="verified")){
+     await session.client.auth.signOut({scope:"local"}).catch(()=>{});
+     session.clear();
+     return session.response({error:"El acceso requiere un autenticador previamente configurado. Contactá al responsable de seguridad."},403);
+    }
+    mfaRequired=true;
+   }
+   const reply=session.response(mfaRequired?{authorized:false,mfaRequired:true}:{authorized:true});
    reply.cookies.set(ADMIN_SESSION_PROOF_COOKIE,proof,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/"});
    return reply;
   }

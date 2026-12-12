@@ -25,7 +25,7 @@ function hostnames(){
 export async function verifyTurnstile(token:unknown,action:TurnstileAction):Promise<TurnstileDecision>{
  const secret=process.env.TURNSTILE_SECRET_KEY?.trim();
  const siteKey=process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
- if(!secret&&!siteKey)return {ok:true}; // activación pendiente; no simular protección
+ if(!secret&&!siteKey)return action==="admin_login"&&process.env.ADMIN_REQUIRE_TURNSTILE==="true"?{ok:false,reason:"configuration"}:{ok:true}; // no simular protección
  if(!secret||!siteKey)return {ok:false,reason:"configuration"};
  if(typeof token!=="string"||token.length<1||token.length>2048)return {ok:false,reason:"invalid"};
  try{

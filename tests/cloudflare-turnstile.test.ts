@@ -12,6 +12,12 @@ describe("verificación Cloudflare Turnstile en servidor",()=>{
   expect(turnstileEnabled()).toBe(false);
   expect(await verifyTurnstile(undefined,"admin_login")).toEqual({ok:true});
  });
+ it("si CAPTCHA es obligatorio para admin, no lo omite cuando faltan las claves",async()=>{
+  vi.stubEnv("ADMIN_REQUIRE_TURNSTILE","true");
+  vi.stubEnv("TURNSTILE_SECRET_KEY","");
+  vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY","");
+  expect(await verifyTurnstile(undefined,"admin_login")).toEqual({ok:false,reason:"configuration"});
+ });
  it("falla cerrado si se configura solo una clave",async()=>{
   vi.stubEnv("TURNSTILE_SECRET_KEY","my-secret");
   vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY","");

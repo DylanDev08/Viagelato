@@ -2,7 +2,7 @@ import {NextRequest} from "next/server";
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import {createServerClient} from "@supabase/ssr";
 import {adminLoginSession} from "@/lib/admin-login-session";
-import {ADMIN_SERVER_COOKIE_NAME} from "@/lib/admin-session-cookies";
+import {ADMIN_SESSION_PROOF_COOKIE,ADMIN_SERVER_COOKIE_NAME} from "@/lib/admin-session-cookies";
 
 vi.mock("server-only",()=>({}));
 vi.mock("@supabase/ssr",()=>({createServerClient:vi.fn(()=>({auth:{}}))}));
@@ -48,7 +48,7 @@ describe("cookies de sesión administrativa exclusivas del servidor",()=>{
   expect(response.headers.get("pragma")).toBe("no-cache");
  });
  it("no reenvía ni altera las cookies legacy y limpia todos los fragmentos del servidor",()=>{
-  const cookie=`${ADMIN_SERVER_COOKIE_NAME}.0=a; ${ADMIN_SERVER_COOKIE_NAME}.1=b; sb-legacy-auth-token=other`;
+  const cookie=`${ADMIN_SERVER_COOKIE_NAME}.0=a; ${ADMIN_SERVER_COOKIE_NAME}.1=b; ${ADMIN_SESSION_PROOF_COOKIE}=proof; sb-legacy-auth-token=other`;
   const request=new NextRequest(url+"/api/auth/admin-logout",{headers:{cookie}});
   const session=adminLoginSession(request);
   expect(adapter().cookies.getAll().map(x=>x.name)).toEqual([
@@ -57,9 +57,10 @@ describe("cookies de sesión administrativa exclusivas del servidor",()=>{
   session.clear();
   const response=session.response({signedOut:true});
   const all=response.cookies.getAll();
-  expect(all).toHaveLength(2);
+  expect(all).toHaveLength(3);
   expect(all.every(x=>x.value===""||x.value===undefined)).toBe(true);
-  expect(all.every(x=>x.name.startsWith(ADMIN_SERVER_COOKIE_NAME))).toBe(true);
+  expect(all.map(x=>x.name).sort()).toEqual([ADMIN_SESSION_PROOF_COOKIE,ADMIN_SERVER_COOKIE_NAME+".0",ADMIN_SERVER_COOKIE_NAME+".1"].sort());
+  expect(response.cookies.get(ADMIN_SESSION_PROOF_COOKIE)).toMatchObject({value:"",maxAge:0,httpOnly:true,secure:true});
   expect(response.cookies.get("sb-legacy-auth-token")).toBeUndefined();
  });
 });
