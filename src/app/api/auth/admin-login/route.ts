@@ -4,7 +4,7 @@ import {z} from "zod";
 import {connected,privilegedDb} from "@/lib/supabase";
 import {adminLoginSession} from "@/lib/admin-login-session";
 import {ADMIN_SESSION_PROOF_COOKIE,requireAdminMfa,hasRequiredAdminAal,requireServerAdminSession,serverAdminLoginAvailable} from "@/lib/admin-session-cookies";
-import {createAdminSessionProof} from "@/lib/admin-session-proof";
+import {adminProofMaxAge,createAdminSessionProof} from "@/lib/admin-session-proof";
 import {rateLimitClientKey} from "@/lib/request-security";
 import {readJsonBody,RequestBodyError} from "@/lib/request-body";
 import {isAllowedAdminMutation} from "@/lib/admin-origin";
@@ -102,7 +102,7 @@ export async function POST(request:NextRequest){
     mfaRequired=true;
    }
    const reply=session.response(mfaRequired?{authorized:false,mfaRequired:true}:{authorized:true});
-   reply.cookies.set(ADMIN_SESSION_PROOF_COOKIE,proof,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/"});
+   reply.cookies.set(ADMIN_SESSION_PROOF_COOKIE,proof,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/",maxAge:adminProofMaxAge(claims)});
    return reply;
   }
   return session.response({authorized:true});

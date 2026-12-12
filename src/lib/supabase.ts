@@ -45,7 +45,7 @@ export async function adminServerDb(){
     try{
      items.forEach(({name,value,options})=>{
       if(isServerAdminCookie(name))jar.set(name,value,{
-       ...options,httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",path:"/"
+       ...options,name,httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",path:"/"
       });
      });
     }catch{/* Server Component: proxy refreshes cookies on the response. */}

@@ -73,12 +73,13 @@ describe("protección anticipada de ruta de administración",()=>{
   vi.stubEnv("ADMIN_SESSION_PROOF_SECRET","test-only-long-secret-for-admin-proof");
   const claims={sub:"admin",session_id:"session",aal:"aal1"};
   const proof=createAdminSessionProof(claims);
-  const req=()=>new NextRequest("https://viagelato.online/api/admin/session",{headers:{cookie:ADMIN_SESSION_PROOF_COOKIE+"="+proof}});
+  const req=(value=proof)=>new NextRequest("https://viagelato.online/api/admin/session",{headers:{cookie:ADMIN_SESSION_PROOF_COOKIE+"="+value}});
   getClaims.mockResolvedValue({data:{claims},error:null});
   expect((await proxy(req())).status).toBe(401);
   expect(createServerClient).toHaveBeenCalledTimes(1);
   getClaims.mockResolvedValue({data:{claims:{...claims,aal:"aal2"}},error:null});
-  expect((await proxy(req())).status).toBe(200);
+  expect((await proxy(req())).status).toBe(401);
+  expect((await proxy(req(createAdminSessionProof({...claims,aal:"aal2"})))).status).toBe(200);
  });
  it("si ambas sesiones son inválidas, deniega el acceso",async()=>{
   getClaims.mockResolvedValue({data:{claims:null},error:null});

@@ -12,7 +12,7 @@ export async function proxy(request:NextRequest){
  const pending=new Map<string,{name:string;value:string;options:CookieOptions}>();
  const refreshHeaders=new Headers();
  function finish(response:NextResponse){
-  for(const item of pending.values())response.cookies.set(item.name,item.value,item.options);
+  for(const item of pending.values())response.cookies.set(item.name,item.value,{...item.options,name:item.name});
   for(const [name,value] of refreshHeaders)response.headers.set(name,value);
   response.headers.set("Cache-Control","private, no-store");
   response.headers.set("X-Robots-Tag","noindex, nofollow");

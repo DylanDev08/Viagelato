@@ -35,6 +35,7 @@ export function adminLoginSession(request:NextRequest){
   for(const item of pending.values()){
    result.cookies.set(item.name,item.value,{
     ...item.options,
+    name:item.name,
     httpOnly:true,
     sameSite:"lax",
     secure:process.env.NODE_ENV==="production",
@@ -53,7 +54,7 @@ export function adminLoginSession(request:NextRequest){
   pending.set(ADMIN_SESSION_PROOF_COOKIE,{name:ADMIN_SESSION_PROOF_COOKIE,value:"",options:{path:"/",maxAge:0}});
   for(const cookie of request.cookies.getAll().filter(c=>isServerAdminCookie(c.name))){
    pending.set(cookie.name,{
-    name:cookie.name,value:"",options:{...adminServerCookieOptions(),maxAge:0}
+    name:cookie.name,value:"",options:{path:"/",maxAge:0}
    });
   }
  }

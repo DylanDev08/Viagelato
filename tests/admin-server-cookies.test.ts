@@ -35,7 +35,7 @@ describe("cookies de sesión administrativa exclusivas del servidor",()=>{
    name:ADMIN_SERVER_COOKIE_NAME,httpOnly:true,secure:true,sameSite:"lax"
   });
   adapter().cookies.setAll([
-   {name:ADMIN_SERVER_COOKIE_NAME+".0",value:"token-super-secreto",options:{path:"/",maxAge:3600}},
+   {name:ADMIN_SERVER_COOKIE_NAME+".0",value:"token-super-secreto",options:{name:ADMIN_SERVER_COOKIE_NAME,path:"/",maxAge:3600}},
   ],{"Cache-Control":"private, no-store","Expires":"0","Pragma":"no-cache"});
   const response=session.response({authorized:true});
   expect(await response.json()).toEqual({authorized:true});

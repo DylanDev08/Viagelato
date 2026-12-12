@@ -53,6 +53,7 @@ jobs:
       - name: Inspect public source and ZIP archives for secrets
         run: python3 scripts/check-public-repo-secrets.py
       - name: Install locked dependencies
+        id: dependencies
         run: npm ci
       - name: Run unit and component tests
         run: npm test
@@ -63,8 +64,10 @@ jobs:
       - name: PostgreSQL invariants and data isolation (disposable Docker database)
         run: npm run test:db
       - name: Production dependency security gate
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: npm audit --omit=dev --audit-level=moderate
       - name: Development tooling advisories (tracked, non-blocking)
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         continue-on-error: true
         run: npm audit --audit-level=moderate
       - name: Production build (offline checkout)

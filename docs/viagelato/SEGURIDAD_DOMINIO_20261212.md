@@ -20,3 +20,9 @@ npm ci; npm test; npm run lint; npm run typecheck; npm run test:db; npm audit --
 - ADMIN_REQUIRE_TURNSTILE=true hace obligatorio CAPTCHA para login server; no activar hasta configurar las dos claves y la allowlist del widget en Cloudflare. No sustituye MFA ni el CAPTCHA de Auth.
 - auditoria_rls_solo_lectura.sql permite recoger metadatos del proyecto correcto sin aplicar migraciones ni exportar clientes. Revisar resultados y Security Advisor antes de cambiar políticas.
 - La prueba de cierre de sesión ahora exige borrar la cookie de prueba adicional además de los fragmentos de Auth.
+
+## Tercera tanda: cierre y expiración de sesión
+- El cierre debe borrar cada fragmento de cookie por su nombre exacto; no permitir que las opciones del SDK sobrescriban dicho nombre. Los tests exigen los tres nombres y Max-Age=0 en la prueba firmada.
+- Prueba v2: HMAC de usuario, session_id, AAL y fecha de emisión. Duración absoluta de 8 horas, o 10 minutos para MFA pendiente. Un refresh ordinario del JWT no extiende la prueba; al completar MFA se emite la prueba AAL2 nueva. Una prueba de AAL1 no autoriza AAL2. Los formatos anteriores dejan de ser válidos cuando se active modo estricto.
+- Revocación inmediata de una sesión robada todavía requiere comprobar auth.sessions en un mecanismo privado o un registro propio de revocación. getUser y rol vigente son necesarios pero no garantizan revocación inmediata de todos los JWT. Validar el proyecto real y tiempos de expiración antes de cambios SQL. Nunca exponer auth.sessions por Data API.
+- El pipeline ejecuta ambos audits tras instalar dependencias aun cuando fallen los tests; npm audit --omit=dev sigue bloqueando el merge. El npm ci anterior informó 8 alertas (7 moderadas y 1 crítica), sin detalle de su alcance; no asumir que afectan producción ni aplicar npm audit fix --force sin revisar el árbol.

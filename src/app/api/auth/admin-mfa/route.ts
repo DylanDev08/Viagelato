@@ -3,7 +3,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {z} from "zod";
 import {adminLoginSession} from "@/lib/admin-login-session";
 import {ADMIN_SESSION_PROOF_COOKIE,requireAdminMfa} from "@/lib/admin-session-cookies";
-import {createAdminSessionProof,verifyAdminSessionProof} from "@/lib/admin-session-proof";
+import {adminProofMaxAge,createAdminSessionProof,verifyAdminSessionProof} from "@/lib/admin-session-proof";
 import {connected,privilegedDb} from "@/lib/supabase";
 import {readJsonBody,RequestBodyError} from "@/lib/request-body";
 import {isAllowedAdminMutation} from "@/lib/admin-origin";
@@ -54,7 +54,7 @@ export async function POST(request:NextRequest){
    return session.response({error:"No se pudo verificar la sesión"},401);
   }
   const response=session.response({authorized:true});
-  response.cookies.set(ADMIN_SESSION_PROOF_COOKIE,proof,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/"});
+  response.cookies.set(ADMIN_SESSION_PROOF_COOKIE,proof,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/",maxAge:adminProofMaxAge(next)});
   return response;
  }catch{return deny(503,"Verificación no disponible");}
 }
